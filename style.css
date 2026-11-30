@@ -740,3 +740,1025 @@ body.dark #history-list li {
     border-color: #50515f;
     color: #f4f4f8;
 }
+
+---
+
+
+/* 개선: 현재 위치가 드러나는 내비게이션 */
+.primary-nav {
+    display: block;
+    margin-top: 24px;
+}
+
+.primary-nav ul {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.primary-nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 42px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    color: #5b5870;
+    text-decoration: none;
+    transition: color 0.2s, background-color 0.2s;
+}
+
+.primary-nav a:hover {
+    color: #4b43db;
+    background: #eeedff;
+}
+
+.primary-nav a[aria-current="location"] {
+    color: #ffffff;
+    background: #635bff;
+    font-weight: 800;
+}
+
+.primary-nav a:focus-visible,
+.nav-toggle:focus-visible,
+.filter-button:focus-visible {
+    outline: 3px solid #b9b5ff;
+    outline-offset: 3px;
+}
+
+.nav-toggle {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    margin-top: 20px;
+}
+
+.nav-toggle-icon {
+    font-size: 1.15em;
+    line-height: 1;
+}
+
+/* 메뉴로 이동했을 때 제목이 화면 가장자리에 붙지 않도록 처리 */
+main > section[id] {
+    scroll-margin-top: 24px;
+}
+
+/* 개선: 프로젝트 목록 필터 */
+.project-list-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 16px 0 8px;
+}
+
+.project-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.filter-button {
+    padding: 8px 14px;
+    color: #5b5870;
+    background: #ffffff;
+    border: 1px solid #deddea;
+    border-radius: 999px;
+    font-size: 15px;
+}
+
+.filter-button:hover {
+    color: #4b43db;
+    background: #eeedff;
+}
+
+.filter-button.is-active,
+.filter-button[aria-pressed="true"] {
+    color: #ffffff;
+    background: #635bff;
+    border-color: #635bff;
+    font-weight: 700;
+}
+
+.project-count {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.list-empty-message {
+    margin: 12px 0;
+    padding: 14px 16px;
+    color: #555763;
+    background: #f7f7fb;
+    border: 1px dashed #b8b7c5;
+    border-radius: 8px;
+}
+
+#project-list li > div:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#project-list li strong {
+    display: inline-block;
+    margin-bottom: 2px;
+}
+
+#project-list li small {
+    color: #666875;
+}
+
+body.dark .primary-nav a {
+    color: #e1dff0;
+}
+
+body.dark .primary-nav a:hover {
+    color: #ffffff;
+    background: #50515f;
+}
+
+body.dark .primary-nav a[aria-current="location"] {
+    color: #ffffff;
+    background: #635bff;
+}
+
+body.dark .filter-button {
+    color: #e1dff0;
+    background: #2d2e38;
+    border-color: #50515f;
+}
+
+body.dark .filter-button.is-active,
+body.dark .filter-button[aria-pressed="true"] {
+    color: #ffffff;
+    background: #635bff;
+    border-color: #635bff;
+}
+
+body.dark .list-empty-message {
+    color: #f4f4f8;
+    background: #2d2e38;
+    border-color: #50515f;
+}
+
+body.dark #project-list li small {
+    color: #d8d8e2;
+}
+
+@media (max-width: 768px) {
+    .nav-toggle {
+        display: flex;
+    }
+
+    .primary-nav {
+        display: none;
+        margin-top: 12px;
+        padding: 12px;
+        background: #ffffff;
+        border: 1px solid #deddea;
+        border-radius: 12px;
+    }
+
+    .primary-nav.is-open {
+        display: block;
+    }
+
+    .primary-nav ul {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 4px;
+    }
+
+    .primary-nav a {
+        display: flex;
+        width: 100%;
+        border-radius: 8px;
+    }
+
+    .project-list-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .project-filters {
+        width: 100%;
+    }
+
+    .filter-button {
+        flex: 1 1 auto;
+    }
+
+    #project-list li {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .project-btn-group {
+        width: 100%;
+    }
+
+    .project-btn-group button {
+        flex: 1;
+    }
+
+    body.dark .primary-nav {
+        background: #2d2e38;
+        border-color: #50515f;
+    }
+}
+
+/* 웹 접근성 보완: 색상 대비, 키보드 초점, 상태 표시 */
+:root {
+    --text-main: #1f2937;
+    --text-muted: #374151;
+    --brand: #4338ca;
+    --brand-hover: #312e81;
+    --error: #9f1239;
+    --success: #166534;
+    --focus-ring: #facc15;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    color: var(--text-main);
+    background-color: #f8fafc;
+}
+
+p,
+.help-text,
+#subscribeMessage {
+    color: var(--text-muted);
+}
+
+h2 {
+    color: #3730a3;
+}
+
+a {
+    color: #3730a3;
+    text-underline-offset: 0.18em;
+}
+
+button {
+    color: #ffffff;
+    background-color: var(--brand);
+}
+
+button:hover {
+    color: #ffffff;
+    background-color: var(--brand-hover);
+}
+
+button:disabled,
+button:disabled:hover {
+    color: #ffffff;
+    background-color: #4b5563;
+    cursor: not-allowed;
+    transform: none;
+}
+
+input:not([type="checkbox"]):not([type="radio"]),
+textarea,
+select {
+    color: #111827;
+    background-color: #ffffff;
+    border: 1px solid #6b7280;
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+    accent-color: var(--brand);
+}
+
+/* 마우스 없이 이동할 때 모든 조작 요소의 초점을 분명히 표시합니다. */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible {
+    outline: 3px solid #111827;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 6px var(--focus-ring);
+    position: relative;
+    z-index: 1;
+}
+
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+input:focus:not(:focus-visible),
+textarea:focus:not(:focus-visible),
+select:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1000;
+    padding: 12px 16px;
+    color: #ffffff;
+    background: #111827;
+    border-radius: 8px;
+    transform: translateY(-160%);
+}
+
+.skip-link:focus {
+    transform: translateY(0);
+}
+
+.primary-nav a {
+    color: #3730a3;
+}
+
+.primary-nav a[aria-current="location"] {
+    color: #ffffff;
+    background: #3730a3;
+    border-bottom: 3px solid #1e1b4b;
+}
+
+.primary-nav a[aria-current="location"]::after {
+    content: "✓";
+    margin-left: 0.45em;
+    font-weight: 900;
+}
+
+.tabs .tab {
+    color: #312e81;
+    background: #ffffff;
+    border: 2px solid #6b7280;
+}
+
+.tabs .tab[aria-selected="true"] {
+    color: #ffffff;
+    background: #3730a3;
+    border-color: #1e1b4b;
+}
+
+.tabs .tab[aria-selected="true"]::after {
+    content: " ✓ 선택됨";
+    font-size: 0.9em;
+    font-weight: 800;
+}
+
+.filter-button {
+    color: #312e81;
+    background: #ffffff;
+    border: 2px solid #6b7280;
+}
+
+.filter-button[aria-pressed="true"] {
+    color: #ffffff;
+    background: #3730a3;
+    border: 2px solid #1e1b4b;
+}
+
+.filter-button[aria-pressed="true"]::after {
+    content: " ✓ 선택됨";
+    font-size: 0.9em;
+    font-weight: 800;
+}
+
+#agreeMessage {
+    color: #1f2937;
+    background: #e5e7eb;
+}
+
+#agreeMessage.is-ready {
+    color: #14532d;
+    background: #dcfce7;
+}
+
+.required,
+.error-msg,
+.error-message,
+.status-invalid,
+.is-error {
+    color: var(--error);
+}
+
+.status-indicator {
+    color: #1f2937;
+    background: #e5e7eb;
+}
+
+.status-pending {
+    color: #1f2937;
+    font-weight: 700;
+}
+
+.status-invalid {
+    font-weight: 800;
+}
+
+.status-valid,
+.is-success {
+    color: var(--success);
+    font-weight: 800;
+}
+
+.error-msg:not(:empty),
+.error-message:not(:empty),
+.is-error {
+    font-weight: 800;
+}
+
+.has-error,
+[aria-invalid="true"] {
+    border: 2px solid var(--error) !important;
+}
+
+#subscribeMessage.is-success,
+.progress-msg.is-success,
+#match-error-msg.is-success {
+    color: #14532d;
+    background: #dcfce7;
+    border: 1px solid #166534;
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.progress-msg.is-error,
+#match-error-msg.is-error {
+    color: #881337;
+    background: #fff1f2;
+    border: 1px solid #9f1239;
+    border-radius: 8px;
+    padding: 10px 12px;
+}
+
+.progress-msg {
+    color: #312e81;
+}
+
+.help-text,
+#project-list li small {
+    color: #4b5563;
+}
+
+.list-empty-message {
+    color: #1f2937;
+    background: #f1f5f9;
+    border-color: #64748b;
+}
+
+#project-list li,
+#match-result-list li,
+#history-list li {
+    color: #1f2937;
+    background: #f8fafc;
+    border-color: #9ca3af;
+}
+
+.project-action-btn,
+.history-item-btn {
+    min-height: 44px;
+    color: #ffffff;
+    background: #4338ca;
+}
+
+.project-delete-btn,
+.history-delete-btn {
+    color: #ffffff;
+    background: #9f1239;
+}
+
+.project-delete-btn:hover,
+.history-delete-btn:hover {
+    color: #ffffff;
+    background: #881337;
+}
+
+.training-flow .progress_item {
+    padding: 4px 8px;
+    border-bottom: 2px solid transparent;
+    color: #374151;
+}
+
+.training-flow .progress_item[aria-current="step"] {
+    color: #312e81;
+    border-bottom-color: #3730a3;
+    font-weight: 900;
+}
+
+.training-flow .progress_item[aria-current="step"]::before {
+    content: "현재 단계: ";
+}
+
+.training-flow .summary-list > div {
+    color: inherit;
+}
+
+#match-result-heading:focus,
+#saved-history-heading:focus,
+#saved-projects-container > h3:focus,
+.training-flow h3:focus,
+main > section > h2:focus {
+    outline: 3px solid #4338ca;
+    outline-offset: 4px;
+    border-radius: 4px;
+}
+
+body.dark #match-result-heading:focus,
+body.dark #saved-history-heading:focus,
+body.dark #saved-projects-container > h3:focus,
+body.dark .training-flow h3:focus,
+body.dark main > section > h2:focus {
+    outline-color: #c4b5fd;
+}
+
+/* 어두운 테마에서도 본문·오류·성공 안내의 명암비를 유지합니다. */
+body.dark {
+    color: #f9fafb;
+    background-color: #111827;
+}
+
+body.dark p,
+body.dark #subscribeMessage,
+body.dark nav a {
+    color: #e5e7eb;
+}
+
+body.dark h2 {
+    color: #ddd6fe;
+}
+
+body.dark a {
+    color: #c7d2fe;
+}
+
+body.dark .primary-nav a {
+    color: #e5e7eb;
+}
+
+body.dark .primary-nav a:hover {
+    color: #ffffff;
+    background: #374151;
+}
+
+body.dark .primary-nav a[aria-current="location"] {
+    color: #ffffff;
+    background: #3730a3;
+    border-bottom-color: #c4b5fd;
+}
+
+body.dark .tabs .tab {
+    color: #e5e7eb;
+    background: #1f2937;
+    border-color: #9ca3af;
+}
+
+body.dark .tabs .tab[aria-selected="true"] {
+    color: #ffffff;
+    background: #3730a3;
+    border-color: #c4b5fd;
+}
+
+body.dark .filter-button {
+    color: #e5e7eb;
+    background: #1f2937;
+    border-color: #9ca3af;
+}
+
+body.dark .filter-button[aria-pressed="true"] {
+    color: #ffffff;
+    background: #3730a3;
+    border-color: #c4b5fd;
+}
+
+body.dark .help-text,
+body.dark #project-list li small {
+    color: #e5e7eb;
+}
+
+body.dark #agreeMessage {
+    color: #f9fafb;
+    background: #374151;
+}
+
+body.dark #agreeMessage.is-ready {
+    color: #dcfce7;
+    background: #14532d;
+}
+
+body.dark .status-indicator {
+    color: #f9fafb;
+    background: #374151;
+}
+
+body.dark .status-pending {
+    color: #f9fafb;
+}
+
+body.dark .status-invalid,
+body.dark .error-msg,
+body.dark .error-message,
+body.dark .required,
+body.dark .is-error {
+    color: #fda4af;
+}
+
+body.dark .status-valid,
+body.dark .is-success {
+    color: #bbf7d0;
+}
+
+body.dark .list-empty-message {
+    color: #f9fafb;
+    background: #1f2937;
+    border-color: #9ca3af;
+}
+
+body.dark #project-list li,
+body.dark #match-result-list li,
+body.dark #history-list li {
+    color: #f9fafb;
+    background: #1f2937;
+    border-color: #6b7280;
+}
+
+body.dark #subscribeMessage.is-success,
+body.dark .progress-msg.is-success,
+body.dark #match-error-msg.is-success {
+    color: #dcfce7;
+    background: #14532d;
+    border-color: #86efac;
+}
+
+body.dark .progress-msg.is-error,
+body.dark #match-error-msg.is-error {
+    color: #ffe4e6;
+    background: #4c0519;
+    border-color: #fda4af;
+}
+
+body.dark .training-flow .progress_item {
+    color: #e5e7eb;
+}
+
+body.dark .training-flow .progress_item[aria-current="step"] {
+    color: #ddd6fe;
+    border-bottom-color: #c4b5fd;
+}
+
+body.dark .skip-link {
+    color: #ffffff;
+    background: #030712;
+}
+
+@media (max-width: 768px) {
+    .primary-nav {
+        background: #ffffff;
+        border-color: #6b7280;
+    }
+
+    body.dark .primary-nav {
+        background: #1f2937;
+        border-color: #9ca3af;
+    }
+
+    .project-filters .filter-button {
+        min-height: 44px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}
+
+@media (forced-colors: active) {
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible,
+    textarea:focus-visible,
+    select:focus-visible {
+        outline: 3px solid Highlight;
+        box-shadow: none;
+    }
+
+    .primary-nav a[aria-current="location"],
+    .tabs .tab[aria-selected="true"],
+    .filter-button[aria-pressed="true"] {
+        border: 2px solid Highlight;
+    }
+}
+
+/* 특정 요소에 대한 기존 스타일보다 접근성 색상 규칙을 우선 적용합니다. */
+.match-history-card h2 {
+    color: #3730a3;
+}
+
+#subscribeButton:disabled,
+#startButton:disabled {
+    color: #ffffff;
+    background-color: #4b5563;
+}
+
+body.dark .match-history-card h2 {
+    color: #ddd6fe;
+}
+
+#subscribeMessage.is-error {
+    color: #881337;
+    background: #fff1f2;
+    border: 1px solid #9f1239;
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-weight: 800;
+}
+
+body.dark #subscribeMessage.is-error {
+    color: #ffe4e6;
+    background: #4c0519;
+    border-color: #fda4af;
+}
+
+/* 재사용 UI 컴포넌트: 프로젝트 상세 아코디언 */
+.component-help {
+    margin: 8px 0 14px;
+    padding: 10px 12px;
+    color: #374151;
+    background: #eef2ff;
+    border-left: 4px solid #4338ca;
+    border-radius: 6px;
+    font-size: 0.92rem;
+}
+
+#project-list .project-item {
+    display: block;
+    padding: 0;
+    margin: 12px 0;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #9ca3af;
+    border-radius: 12px;
+}
+
+.project-item-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px;
+}
+
+.project-item-summary {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.project-item-title {
+    display: block;
+    margin-bottom: 2px;
+    font-size: 1.05rem;
+}
+
+.project-item-summary-text {
+    margin: 0;
+    color: #374151;
+    font-size: 0.9rem;
+}
+
+.project-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+.project-btn-group button {
+    min-height: 44px;
+}
+
+.accordion-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 8px 12px;
+    color: #312e81;
+    background: #eef2ff;
+    border: 2px solid #4338ca;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 800;
+}
+
+.accordion-trigger:hover {
+    color: #ffffff;
+    background: #312e81;
+}
+
+.accordion-icon {
+    font-size: 1.2em;
+    line-height: 1;
+}
+
+.project-item.is-expanded .accordion-trigger {
+    color: #ffffff;
+    background: #312e81;
+}
+
+.accordion-panel {
+    padding: 14px 16px 16px;
+    background: #f8fafc;
+    border-top: 1px solid #9ca3af;
+}
+
+.project-details-grid {
+    display: grid;
+    grid-template-columns: minmax(90px, 130px) minmax(0, 1fr);
+    gap: 8px 16px;
+    margin: 0;
+}
+
+.project-details-grid dt {
+    color: #312e81;
+    font-weight: 800;
+}
+
+.project-details-grid dd {
+    margin: 0;
+    color: #1f2937;
+    overflow-wrap: anywhere;
+}
+
+/* 재사용 UI 컴포넌트: 프로젝트 삭제 확인 모달 */
+.ui-dialog {
+    width: min(540px, calc(100% - 32px));
+    max-width: none;
+    padding: 24px;
+    color: #1f2937;
+    background: #ffffff;
+    border: 2px solid #4b5563;
+    border-radius: 16px;
+    box-shadow: 0 18px 48px rgb(17 24 39 / 25%);
+}
+
+.ui-dialog::backdrop {
+    background: rgb(17 24 39 / 68%);
+}
+
+.ui-dialog h2 {
+    margin-top: 0;
+    color: #312e81;
+}
+
+.ui-dialog p {
+    color: #1f2937;
+}
+
+.ui-dialog .dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 22px;
+}
+
+.ui-dialog .dialog-actions button {
+    min-height: 44px;
+}
+
+.ui-dialog .button-secondary {
+    color: #1f2937;
+    background: #e5e7eb;
+    border: 1px solid #4b5563;
+}
+
+.ui-dialog .button-secondary:hover {
+    color: #111827;
+    background: #d1d5db;
+}
+
+body.dark .component-help {
+    color: #f9fafb;
+    background: #312e81;
+    border-left-color: #c4b5fd;
+}
+
+body.dark #project-list .project-item {
+    background: #1f2937;
+    border-color: #9ca3af;
+}
+
+body.dark .project-item-summary-text {
+    color: #e5e7eb;
+}
+
+body.dark .accordion-trigger {
+    color: #ffffff;
+    background: #3730a3;
+    border-color: #c4b5fd;
+}
+
+body.dark .accordion-trigger:hover,
+body.dark .project-item.is-expanded .accordion-trigger {
+    color: #111827;
+    background: #c4b5fd;
+}
+
+body.dark .accordion-panel {
+    background: #111827;
+    border-top-color: #9ca3af;
+}
+
+body.dark .project-details-grid dt {
+    color: #ddd6fe;
+}
+
+body.dark .project-details-grid dd {
+    color: #f9fafb;
+}
+
+body.dark .ui-dialog {
+    color: #f9fafb;
+    background: #1f2937;
+    border-color: #c4b5fd;
+}
+
+body.dark .ui-dialog h2 {
+    color: #ddd6fe;
+}
+
+body.dark .ui-dialog p {
+    color: #f9fafb;
+}
+
+body.dark .ui-dialog .button-secondary {
+    color: #111827;
+    background: #e5e7eb;
+    border-color: #f9fafb;
+}
+
+@media (max-width: 768px) {
+    .project-item-top {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .project-btn-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .project-btn-group .accordion-trigger {
+        grid-column: 1 / -1;
+    }
+
+    .project-btn-group button {
+        width: 100%;
+    }
+
+    .ui-dialog {
+        padding: 20px;
+    }
+
+    .ui-dialog .dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .ui-dialog .dialog-actions button {
+        width: 100%;
+    }
+}
+
+@media (forced-colors: active) {
+    .accordion-trigger,
+    .ui-dialog,
+    #project-list .project-item {
+        border: 2px solid CanvasText;
+    }
+
+    .accordion-trigger:focus-visible,
+    .ui-dialog button:focus-visible {
+        outline: 3px solid Highlight;
+    }
+}

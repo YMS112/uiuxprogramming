@@ -1,6 +1,122 @@
 const serviceName = "Random Match";
+const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 let isSubscribed = false;
 let submitCount = 0;
+
+// 주요 메뉴: 현재 화면과 메뉴의 현재 위치(aria-current)를 동기화합니다.
+const menuToggle = document.querySelector("#menuToggle");
+const menuToggleLabel = document.querySelector("#menuToggleLabel");
+const primaryNav = document.querySelector("#primaryNav");
+const navLinks = Array.from(document.querySelectorAll("#primaryNav a"));
+const navSections = navLinks
+    .map((link) => document.querySelector(link.getAttribute("href")))
+    .filter(Boolean);
+
+function setActiveNavLink(activeLink) {
+    navLinks.forEach((link) => {
+        const isActive = link === activeLink;
+        link.classList.toggle("is-current", isActive);
+        if (isActive) {
+            link.setAttribute("aria-current", "location");
+        } else {
+            link.removeAttribute("aria-current");
+        }
+    });
+}
+
+function setActiveNavFromHash() {
+    const matchingLink = navLinks.find((link) => link.getAttribute("href") === window.location.hash);
+    if (matchingLink) {
+        setActiveNavLink(matchingLink);
+    }
+}
+
+function updateActiveNavFromScroll() {
+    if (navSections.length === 0) return;
+
+    const activationLine = Math.min(window.innerHeight * 0.35, 220);
+    let activeSection = navSections[0];
+
+    navSections.forEach((section) => {
+        if (section.getBoundingClientRect().top <= activationLine) {
+            activeSection = section;
+        }
+    });
+
+    // 문서 맨 아래에 도달한 경우 마지막 메뉴를 현재 위치로 표시합니다.
+    const atPageBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+    if (atPageBottom) {
+        activeSection = navSections[navSections.length - 1];
+    }
+
+    const activeLink = navLinks.find((link) => link.getAttribute("href") === `#${activeSection.id}`);
+    setActiveNavLink(activeLink || null);
+}
+
+let navScrollQueued = false;
+function queueActiveNavUpdate() {
+    if (navScrollQueued) return;
+    navScrollQueued = true;
+    window.requestAnimationFrame(() => {
+        updateActiveNavFromScroll();
+        navScrollQueued = false;
+    });
+}
+
+function setMobileMenuOpen(isOpen) {
+    primaryNav.classList.toggle("is-open", isOpen);
+    menuToggle.setAttribute("aria-expanded", String(isOpen));
+    menuToggle.setAttribute("aria-label", isOpen ? "주요 메뉴 닫기" : "주요 메뉴 열기");
+    menuToggleLabel.textContent = isOpen ? "메뉴 닫기" : "메뉴 열기";
+    menuToggle.querySelector(".nav-toggle-icon").textContent = isOpen ? "✕" : "☰";
+}
+
+menuToggle.addEventListener("click", () => {
+    const isExpanded = menuToggle.getAttribute("aria-expanded") === "true";
+    setMobileMenuOpen(!isExpanded);
+});
+
+navLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+        setActiveNavLink(link);
+        setMobileMenuOpen(false);
+
+        // 메뉴를 접은 뒤 초점이 숨겨진 링크에 남지 않도록 이동한 영역의 제목으로 옮깁니다.
+        const targetSection = document.querySelector(link.getAttribute("href"));
+        const targetHeading = targetSection?.querySelector("h2");
+        if (targetHeading) {
+            targetHeading.focus({ preventScroll: true });
+        }
+    });
+});
+
+document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menuToggle.getAttribute("aria-expanded") === "true") {
+        setMobileMenuOpen(false);
+        menuToggle.focus();
+    }
+});
+
+// 넓은 화면으로 바뀌면 모바일 메뉴 상태를 초기화합니다.
+const desktopNavQuery = window.matchMedia("(min-width: 769px)");
+desktopNavQuery.addEventListener("change", (event) => {
+    if (event.matches) setMobileMenuOpen(false);
+});
+
+window.addEventListener("scroll", queueActiveNavUpdate, { passive: true });
+window.addEventListener("resize", queueActiveNavUpdate);
+window.addEventListener("hashchange", () => {
+    setActiveNavFromHash();
+    queueActiveNavUpdate();
+});
+window.addEventListener("popstate", () => {
+    setActiveNavFromHash();
+    queueActiveNavUpdate();
+});
+window.addEventListener("pageshow", queueActiveNavUpdate);
+setActiveNavFromHash();
+queueActiveNavUpdate();
+
 
 function makeSubscribeMessage(email, subscribed) {
     if (subscribed == true) {
@@ -20,19 +136,34 @@ function handleSubscribe(event) {
     const subscriberEmail = emailInput.value.trim();
 
     if (subscriberEmail === "") {
-        subscribeMessage.textContent = "이메일을 입력한 뒤 신청해주세요.";
+        subscribeMessage.textContent = "오류: 소식 신청을 위해 이메일 주소를 입력해 주세요.";
+        subscribeMessage.classList.remove("is-success");
+        subscribeMessage.classList.add("is-error");
+        emailInput.setAttribute("aria-invalid", "true");
+        emailInput.focus();
+        return;
+    }
+
+    if (!emailInput.checkValidity()) {
+        subscribeMessage.textContent = "오류: 올바른 이메일 주소 형식으로 입력해 주세요. 예: name@example.com";
+        subscribeMessage.classList.remove("is-success");
+        subscribeMessage.classList.add("is-error");
+        emailInput.setAttribute("aria-invalid", "true");
         emailInput.focus();
         return;
     }
 
     isSubscribed = true;
+    emailInput.setAttribute("aria-invalid", "false");
+    subscribeMessage.classList.remove("is-error");
     submitCount += 1;
 
-    subscribeMessage.textContent = makeSubscribeMessage(subscriberEmail, isSubscribed);
+    subscribeMessage.textContent = `완료: ${makeSubscribeMessage(subscriberEmail, isSubscribed)}`;
     subscribeMessage.classList.add("is-success");
 
     subscribeButton.textContent = "신청 완료";
     subscribeButton.disabled = true;
+    subscribeMessage.focus();
 }
 
 subscribeForm.addEventListener("submit", handleSubscribe);
@@ -47,6 +178,7 @@ const startButton = document.querySelector("#startButton");
 function handleThemeClick() {
   const isDark = document.body.classList.toggle("dark");
   themeButton.textContent = isDark ? "라이트 테마로 바꾸기" : "다크 테마로 바꾸기";
+  themeButton.setAttribute("aria-pressed", String(isDark));
 }
 
 themeButton.addEventListener("click", handleThemeClick);
@@ -54,7 +186,7 @@ themeButton.addEventListener("click", handleThemeClick);
 function handleNicknameInput() {
   const maxLength = nicknameInput.maxLength;
   const currentLength = Math.min(nicknameInput.value.length, maxLength);
-  nicknameCount.textContent = currentLength + " / " + maxLength;
+  nicknameCount.textContent = `현재 ${currentLength}자 입력 / 최대 ${maxLength}자`;
 }
 
 nicknameInput.addEventListener("input", handleNicknameInput);
@@ -80,27 +212,29 @@ const tabs = document.querySelectorAll(".tab");
 const panels = document.querySelectorAll(".panel");
 
 function resetTabsAndPanels() {
-  tabs.forEach(function (tab) {
+  tabs.forEach((tab) => {
     tab.classList.remove("is-active");
     tab.setAttribute("aria-selected", "false");
+    tab.tabIndex = -1;
   });
-  panels.forEach(function (panel) {
+  panels.forEach((panel) => {
     panel.classList.remove("is-active");
     panel.hidden = true;
   });
 }
 
-function activateTab(clickedTab) {
-    const targetId = clickedTab.dataset.target;
-    const targetPanel = document.getElementById(targetId);
+function activateTab(clickedTab, moveFocus = false) {
+  const targetId = clickedTab.dataset.target;
+  const targetPanel = document.getElementById(targetId);
+  if (!targetPanel) return;
 
-    if (!targetPanel) return;
+  clickedTab.classList.add("is-active");
+  clickedTab.setAttribute("aria-selected", "true");
+  clickedTab.tabIndex = 0;
+  targetPanel.classList.add("is-active");
+  targetPanel.hidden = false;
 
-    clickedTab.classList.add("is-active");
-    clickedTab.setAttribute("aria-selected", "true");
-
-    targetPanel.classList.add("is-active");
-    targetPanel.hidden = false;
+  if (moveFocus) clickedTab.focus();
 }
 
 function handleTabClick(event) {
@@ -108,8 +242,20 @@ function handleTabClick(event) {
   activateTab(event.currentTarget);
 }
 
-tabs.forEach(function (tab) {
+tabs.forEach((tab, index) => {
   tab.addEventListener("click", handleTabClick);
+  tab.addEventListener("keydown", (event) => {
+    let nextIndex = index;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = tabs.length - 1;
+    else return;
+
+    event.preventDefault();
+    resetTabsAndPanels();
+    activateTab(tabs[nextIndex], true);
+  });
 });
 
 // 다단계 폼(Multi-step Flow) 로직
@@ -140,11 +286,19 @@ const formData = {
   qnaCount: "2명 추가"
 };
 
-function showStep(index) {
+function showStep(index, moveFocus = true) {
   flowSteps.forEach((step, i) => { step.hidden = i !== index; });
   progressItems.forEach((item, i) => {
-    item.classList.toggle("is-active", i === index);
+    const isCurrent = i === index;
+    item.classList.toggle("is-active", isCurrent);
+    if (isCurrent) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
   });
+
+  if (moveFocus) {
+    const stepHeading = flowSteps[index]?.querySelector("h3");
+    stepHeading?.focus();
+  }
 }
 
 const recordingDialog = document.querySelector("#recording-dialog");
@@ -175,20 +329,22 @@ recordingConfirm.addEventListener("click", () => {
   recordingDialog.close();
   trainingFlow.hidden = false;
   showStep(0);
-  trainingFlow.scrollIntoView({ behavior: "smooth" });
+  trainingFlow.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth" });
   titleInput.focus();
 });
 
 function validateTitle() {
     const value = titleInput.value.trim();
     if (!value) {
-        titleError.textContent = "모임 이름을 입력해 주세요.";
+        titleError.textContent = "오류: 모임 이름을 입력해 주세요.";
         titleInput.classList.add("has-error");
+        titleInput.setAttribute("aria-invalid", "true");
         titleInput.focus();
         return false;
     }
     titleError.textContent = "";
     titleInput.classList.remove("has-error");
+    titleInput.setAttribute("aria-invalid", "false");
     formData.title = value;
     return true;
 }
@@ -198,8 +354,10 @@ titleNext.addEventListener("click", () => {
     showStep(1);
 });
 
+durationRange.setAttribute("aria-valuetext", `${durationValues[durationRange.value]}씩 한 조로 편성`);
 durationRange.addEventListener("input", () => {
     durationValue.value = durationValues[durationRange.value];
+    durationRange.setAttribute("aria-valuetext", `${durationValues[durationRange.value]}씩 한 조로 편성`);
 });
 
 qnaOption.addEventListener("change", () => {
@@ -229,6 +387,7 @@ restartButton.addEventListener("click", () => {
     titleInput.value = "";
     titleError.textContent = "";
     titleInput.classList.remove("has-error");
+    titleInput.setAttribute("aria-invalid", "false");
     durationRange.value = "1";
     durationValue.value = "4명";
     qnaOption.checked = false;
@@ -266,8 +425,10 @@ function shuffleArray(array) {
 runMatchingBtn.addEventListener("click", () => {
     const rawText = participantInput.value.trim();
     if (!rawText) {
-        matchErrorMsg.textContent = "참여자 명단을 입력해 주세요. (예: 김철수, 이영희)";
-        matchErrorMsg.style.color = "#9d243d";
+        matchErrorMsg.textContent = "오류: 참여자 명단을 입력해 주세요. 예: 김철수, 이영희";
+        matchErrorMsg.classList.add("is-error");
+        matchErrorMsg.classList.remove("is-success");
+        participantInput.setAttribute("aria-invalid", "true");
         participantInput.classList.add("has-error");
         participantInput.focus();
         matchResultContainer.hidden = true;
@@ -275,13 +436,17 @@ runMatchingBtn.addEventListener("click", () => {
     }
 
     matchErrorMsg.textContent = "";
+    matchErrorMsg.classList.remove("is-error", "is-success");
+    participantInput.setAttribute("aria-invalid", "false");
     participantInput.classList.remove("has-error");
 
     let names = rawText.split(/[,\s]+/).map(name => name.trim()).filter(name => name.length > 0);
     
     if (names.length < 2) {
-        matchErrorMsg.textContent = "최소 2명 이상의 참여자를 입력해야 짝을 배정할 수 있습니다.";
-        matchErrorMsg.style.color = "#9d243d";
+        matchErrorMsg.textContent = "오류: 짝을 만들려면 참여자 이름을 최소 2명 입력해야 합니다.";
+        matchErrorMsg.classList.add("is-error");
+        participantInput.setAttribute("aria-invalid", "true");
+        participantInput.classList.add("has-error");
         participantInput.focus();
         matchResultContainer.hidden = true;
         return;
@@ -306,6 +471,7 @@ runMatchingBtn.addEventListener("click", () => {
     });
 
     matchResultContainer.hidden = false;
+    document.querySelector("#match-result-heading").focus();
 });
 
 saveMatchBtn.addEventListener("click", () => {
@@ -323,8 +489,11 @@ saveMatchBtn.addEventListener("click", () => {
 
     matchResultContainer.hidden = true;
     participantInput.value = "";
-    matchErrorMsg.textContent = "성공적으로 결과가 히스토리 목록에 저장되었습니다!";
-    matchErrorMsg.style.color = "#245c3a";
+    matchErrorMsg.textContent = "완료: 짝 배정 결과를 저장된 목록에 추가했습니다.";
+    matchErrorMsg.classList.remove("is-error");
+    matchErrorMsg.classList.add("is-success");
+    participantInput.setAttribute("aria-invalid", "false");
+    document.querySelector("#saved-history-heading")?.focus();
 });
 
 function renderHistoryList() {
@@ -349,6 +518,7 @@ function renderHistoryList() {
 
         const viewBtn = document.createElement("button");
         viewBtn.textContent = "다시 보기";
+        viewBtn.setAttribute("aria-label", `${item.title} 결과 다시 보기`);
         viewBtn.className = "history-item-btn";
         viewBtn.addEventListener("click", () => {
             alert(`[${item.title}]\n` + item.pairs.join("\n"));
@@ -356,11 +526,12 @@ function renderHistoryList() {
 
         const deleteBtn = document.createElement("button");
         deleteBtn.textContent = "삭제";
-        deleteBtn.className = "history-item-btn";
-        deleteBtn.style.backgroundColor = "#9d243d";
+        deleteBtn.setAttribute("aria-label", `${item.title} 결과 삭제`);
+        deleteBtn.className = "history-item-btn history-delete-btn";
         deleteBtn.addEventListener("click", () => {
             savedMatchHistory = savedMatchHistory.filter(h => h.id !== item.id);
             renderHistoryList();
+            document.querySelector("#saved-history-heading")?.focus();
         });
 
         btnGroup.appendChild(viewBtn);
@@ -372,212 +543,432 @@ function renderHistoryList() {
     });
 }
 
-// 새로운 매칭 프로젝트 등록, 목록 출력, 수정 및 삭제 기능 통합 로직
+// 프로젝트 등록, 필터링, 목록 출력, 수정 및 삭제 기능
+// 목록 필터는 프로젝트 유형과 제외 조건을 기준으로 동작합니다.
 document.addEventListener("DOMContentLoaded", () => {
     const projectForm = document.querySelector("#match-project-form");
     const projTitleInput = document.querySelector("#proj-title");
     const projTitleError = document.querySelector("#proj-title-error");
     const charCounter = document.querySelector("#char-counter");
     const validationStatus = document.querySelector("#validation-status");
-    
+
     const exceptionToggle = document.querySelector("#exception-toggle");
     const conditionalBox = document.querySelector("#conditional-box");
     const exceptionRules = document.querySelector("#exception-rules");
 
     const submitBtn = document.querySelector("#submit-project-btn");
     const submitProgressMsg = document.querySelector("#submit-progress-msg");
-    
+
     const projectList = document.querySelector("#project-list");
     const emptyProjectMsg = document.querySelector("#empty-project-msg");
+    const noFilteredProjectMsg = document.querySelector("#no-filtered-project-msg");
+    const projectCount = document.querySelector("#project-count");
+    const filterButtons = Array.from(document.querySelectorAll(".filter-button"));
 
-    let editingId = null; // 현재 수정 중인 프로젝트의 ID (null이면 신규 등록 모드)
+    let editingId = null;
+    let activeProjectFilter = "all";
+    let titleTouched = false;
 
-    function validateFormState() {
+    function readSavedProjects() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem("matchProjects") || "[]");
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (error) {
+            console.error("저장된 프로젝트 목록을 읽지 못했습니다.", error);
+            return [];
+        }
+    }
+
+    function writeSavedProjects(projects) {
+        localStorage.setItem("matchProjects", JSON.stringify(projects));
+    }
+
+    function validateFormState(showEmptyError = titleTouched) {
         const titleVal = projTitleInput.value.trim();
-        let isValid = true;
+        const length = titleVal.length;
+        charCounter.textContent = `제목 글자 수: ${length} / 30`;
+
         let errorMessage = "";
-
-        charCounter.textContent = `제목 글자 수: ${titleVal.length} / 30`;
-
-        if (titleVal.length === 0) {
-            isValid = false;
+        if (length === 0 && !showEmptyError) {
+            projTitleError.textContent = "";
+            projTitleInput.classList.remove("has-error");
+            projTitleInput.setAttribute("aria-invalid", "false");
+            validationStatus.textContent = "입력 대기: 프로젝트명을 입력해 주세요.";
+            validationStatus.className = "status-pending";
+            return false;
+        }
+        if (length === 0) {
             errorMessage = "프로젝트 명은 필수 입력 항목입니다.";
-        } else if (titleVal.length < 3) {
-            isValid = false;
+        } else if (length < 3) {
             errorMessage = "프로젝트 명은 최소 3자 이상 입력해야 합니다.";
         }
 
-        if (!isValid) {
-            projTitleError.textContent = errorMessage;
+        if (errorMessage) {
+            projTitleError.textContent = `오류: ${errorMessage}`;
             projTitleInput.classList.add("has-error");
-            validationStatus.textContent = "❌ 필수 조건 미충족";
+            projTitleInput.setAttribute("aria-invalid", "true");
+            validationStatus.textContent = `✖ 등록 불가: ${errorMessage}`;
             validationStatus.className = "status-invalid";
-        } else {
-            projTitleError.textContent = "";
-            projTitleInput.classList.remove("has-error");
-            validationStatus.textContent = "✔ 제출 가능 상태";
-            validationStatus.className = "status-valid";
+            return false;
         }
 
-        return isValid;
+        projTitleError.textContent = "";
+        projTitleInput.classList.remove("has-error");
+        projTitleInput.setAttribute("aria-invalid", "false");
+        validationStatus.textContent = "✓ 등록 가능: 프로젝트명이 입력 조건을 충족했습니다.";
+        validationStatus.className = "status-valid";
+        return true;
     }
 
-    projTitleInput.addEventListener("input", validateFormState);
+    function matchesProjectFilter(project) {
+        if (activeProjectFilter === "all") return true;
+        if (activeProjectFilter === "pair") return project.matchType === "pair";
+        if (activeProjectFilter === "group") return project.matchType === "group";
+        if (activeProjectFilter === "exception") return Boolean(project.hasException);
+        return true;
+    }
 
-    exceptionToggle.addEventListener("change", (e) => {
-        if (e.target.checked) {
-            conditionalBox.hidden = false;
-            exceptionRules.disabled = false;
-            exceptionRules.focus();
+    // 반복되는 프로젝트 항목에서 재사용하는 아코디언 UI를 생성합니다.
+    function createProjectAccordion(project, index) {
+        const item = document.createElement("li");
+        item.className = "project-item";
+        item.dataset.projectId = String(project.id);
+
+        const top = document.createElement("div");
+        top.className = "project-item-top";
+
+        const summary = document.createElement("div");
+        summary.className = "project-item-summary";
+
+        const title = document.createElement("strong");
+        title.className = "project-item-title";
+        title.textContent = project.title || "제목 없는 프로젝트";
+
+        const matchTypeLabel = project.matchType === "pair" ? "2인 1조" : "다인원 조";
+        const summaryText = document.createElement("p");
+        summaryText.className = "project-item-summary-text";
+        summaryText.textContent = project.hasException
+            ? `${matchTypeLabel} · 제외 조건 설정됨`
+            : `${matchTypeLabel} · 제외 조건 없음`;
+        summary.append(title, summaryText);
+
+        const actions = document.createElement("div");
+        actions.className = "project-btn-group";
+
+        const panelId = `project-details-${index}`;
+        const accordionButton = document.createElement("button");
+        accordionButton.type = "button";
+        accordionButton.className = "accordion-trigger";
+        accordionButton.dataset.action = "toggle-details";
+        accordionButton.setAttribute("aria-expanded", "false");
+        accordionButton.setAttribute("aria-controls", panelId);
+        accordionButton.setAttribute("aria-label", `${project.title || "제목 없는 프로젝트"} 상세 정보 펼치기`);
+
+        const accordionLabel = document.createElement("span");
+        accordionLabel.className = "accordion-trigger-label";
+        accordionLabel.textContent = "상세 정보 보기";
+        const accordionIcon = document.createElement("span");
+        accordionIcon.className = "accordion-icon";
+        accordionIcon.setAttribute("aria-hidden", "true");
+        accordionIcon.textContent = "＋";
+        accordionButton.append(accordionLabel, accordionIcon);
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "수정";
+        editButton.dataset.action = "edit-project";
+        editButton.setAttribute("aria-label", `${project.title || "제목 없는 프로젝트"} 수정`);
+        editButton.className = "project-action-btn";
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "삭제";
+        deleteButton.dataset.action = "delete-project";
+        deleteButton.setAttribute("aria-label", `${project.title || "제목 없는 프로젝트"} 삭제`);
+        deleteButton.className = "project-action-btn project-delete-btn";
+
+        actions.append(accordionButton, editButton, deleteButton);
+        top.append(summary, actions);
+
+        const panel = document.createElement("div");
+        panel.id = panelId;
+        panel.className = "accordion-panel";
+        panel.hidden = true;
+
+        const details = document.createElement("dl");
+        details.className = "project-details-grid";
+
+        const typeTerm = document.createElement("dt");
+        typeTerm.textContent = "편성 방식";
+        const typeValue = document.createElement("dd");
+        typeValue.textContent = matchTypeLabel;
+
+        const exceptionTerm = document.createElement("dt");
+        exceptionTerm.textContent = "제외 조건";
+        const exceptionValue = document.createElement("dd");
+        exceptionValue.textContent = project.hasException
+            ? (project.exceptionRules || "제외 조건이 설정되었습니다. 구체적인 조합은 입력되지 않았습니다.")
+            : "설정하지 않음";
+
+        details.append(typeTerm, typeValue, exceptionTerm, exceptionValue);
+        panel.append(details);
+
+        item.append(top, panel);
+        return item;
+    }
+
+    // 프로젝트 항목에서 공통으로 사용하는 아코디언 상태 변경 함수입니다.
+    function setAccordionExpanded(trigger, expanded) {
+        const panelId = trigger.getAttribute("aria-controls");
+        const panel = panelId ? document.getElementById(panelId) : null;
+        if (!panel) return;
+
+        const projectTitle = trigger.closest(".project-item")?.querySelector(".project-item-title")?.textContent || "프로젝트";
+        trigger.setAttribute("aria-expanded", String(expanded));
+        trigger.setAttribute("aria-label", `${projectTitle} 상세 정보 ${expanded ? "접기" : "펼치기"}`);
+        trigger.querySelector(".accordion-trigger-label").textContent = expanded ? "상세 정보 접기" : "상세 정보 보기";
+        trigger.querySelector(".accordion-icon").textContent = expanded ? "−" : "＋";
+        panel.hidden = !expanded;
+        trigger.closest(".project-item")?.classList.toggle("is-expanded", expanded);
+    }
+
+    function findProjectById(projectId) {
+        return readSavedProjects().find((item) => String(item.id) === String(projectId));
+    }
+
+    function startEditingProject(project) {
+        if (!project) return;
+        projTitleInput.value = project.title || "";
+        const typeRadio = document.querySelector(`input[name="matchType"][value="${project.matchType === "group" ? "group" : "pair"}"]`);
+        if (typeRadio) typeRadio.checked = true;
+
+        exceptionToggle.checked = Boolean(project.hasException);
+        conditionalBox.hidden = !exceptionToggle.checked;
+        exceptionRules.disabled = !exceptionToggle.checked;
+        exceptionRules.value = exceptionToggle.checked ? (project.exceptionRules || "") : "";
+
+        editingId = project.id;
+        submitBtn.textContent = "프로젝트 수정 완료하기";
+        submitProgressMsg.hidden = true;
+        submitProgressMsg.classList.remove("is-success", "is-error");
+        titleTouched = true;
+        validateFormState(true);
+        projTitleInput.focus();
+        projectForm.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
+    }
+
+    // 삭제 확인 모달의 상태를 저장하고, 열기·닫기를 공통 함수로 처리합니다.
+    let pendingDeleteId = null;
+    let deleteDialogReturnFocus = null;
+    const deleteDialog = document.querySelector("#project-delete-dialog");
+    const deleteProjectName = document.querySelector("#delete-project-name");
+    const cancelDeleteButton = document.querySelector("#cancel-project-delete");
+    const confirmDeleteButton = document.querySelector("#confirm-project-delete");
+    const projectListHeading = document.querySelector("#saved-projects-container > h3");
+
+    function openAccessibleDialog(dialog, initialFocus) {
+        if (!dialog.open) dialog.showModal();
+        initialFocus?.focus();
+    }
+
+    function openProjectDeleteDialog(project, trigger) {
+        if (!project) return;
+        pendingDeleteId = project.id;
+        deleteDialogReturnFocus = trigger;
+        deleteProjectName.textContent = project.title || "제목 없는 프로젝트";
+        openAccessibleDialog(deleteDialog, cancelDeleteButton);
+    }
+
+    function restoreDeleteDialogFocus() {
+        if (deleteDialogReturnFocus?.isConnected) {
+            deleteDialogReturnFocus.focus();
         } else {
-            conditionalBox.hidden = true;
-            exceptionRules.disabled = true;
-            exceptionRules.value = "";
+            projectListHeading?.focus();
+        }
+        deleteDialogReturnFocus = null;
+        pendingDeleteId = null;
+    }
+
+    deleteDialog.addEventListener("close", restoreDeleteDialogFocus);
+    deleteDialog.addEventListener("click", (event) => {
+        if (event.target === deleteDialog) deleteDialog.close();
+    });
+
+    cancelDeleteButton.addEventListener("click", () => deleteDialog.close());
+
+    confirmDeleteButton.addEventListener("click", () => {
+        if (pendingDeleteId === null) return;
+        try {
+            const updatedProjects = readSavedProjects().filter((item) => String(item.id) !== String(pendingDeleteId));
+            writeSavedProjects(updatedProjects);
+
+            if (String(editingId) === String(pendingDeleteId)) {
+                editingId = null;
+                submitBtn.textContent = "프로젝트 등록 및 저장하기";
+                projectForm.reset();
+                titleTouched = false;
+                conditionalBox.hidden = true;
+                exceptionRules.disabled = true;
+                exceptionRules.value = "";
+                validateFormState(false);
+            }
+
+            renderProjectList();
+            submitProgressMsg.hidden = false;
+            submitProgressMsg.classList.remove("is-error");
+            submitProgressMsg.classList.add("is-success");
+            submitProgressMsg.textContent = "완료: 프로젝트가 목록에서 삭제되었습니다.";
+            deleteDialog.close();
+        } catch (error) {
+            console.error("프로젝트 삭제 중 오류가 발생했습니다.", error);
+            deleteDialog.close();
+            submitProgressMsg.hidden = false;
+            submitProgressMsg.classList.remove("is-success");
+            submitProgressMsg.classList.add("is-error");
+            submitProgressMsg.textContent = "오류: 프로젝트를 삭제하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.";
+            projectListHeading?.focus();
         }
     });
 
-    // 화면에 저장된 프로젝트 목록을 렌더링하는 함수
+    // 목록은 다시 그려져도 동일한 클릭 처리기를 사용하도록 이벤트 위임을 적용합니다.
+    projectList.addEventListener("click", (event) => {
+        const actionButton = event.target.closest("button[data-action]");
+        if (!actionButton) return;
+        const projectItem = actionButton.closest(".project-item");
+        if (!projectItem) return;
+        const project = findProjectById(projectItem.dataset.projectId);
+
+        switch (actionButton.dataset.action) {
+            case "toggle-details": {
+                const isExpanded = actionButton.getAttribute("aria-expanded") === "true";
+                setAccordionExpanded(actionButton, !isExpanded);
+                break;
+            }
+            case "edit-project":
+                startEditingProject(project);
+                break;
+            case "delete-project":
+                openProjectDeleteDialog(project, actionButton);
+                break;
+            default:
+                break;
+        }
+    });
+
     function renderProjectList() {
-        const savedProjects = JSON.parse(localStorage.getItem("matchProjects") || "[]");
-        
+        const savedProjects = readSavedProjects();
+        const visibleProjects = savedProjects.filter(matchesProjectFilter);
+
+        projectList.replaceChildren();
+        projectCount.textContent = `현재 표시: ${visibleProjects.length}개 / 전체 ${savedProjects.length}개`;
+
+        // 전체 목록이 비어 있는 상태와 필터 결과만 비어 있는 상태를 구분합니다.
         if (savedProjects.length === 0) {
             emptyProjectMsg.hidden = false;
-            projectList.innerHTML = "";
+            noFilteredProjectMsg.hidden = true;
             return;
         }
 
         emptyProjectMsg.hidden = true;
-        projectList.innerHTML = "";
+        if (visibleProjects.length === 0) {
+            noFilteredProjectMsg.hidden = false;
+            return;
+        }
 
-        savedProjects.forEach((proj) => {
-            const li = document.createElement("li");
-
-            const infoDiv = document.createElement("div");
-            infoDiv.innerHTML = `<strong>${proj.title}</strong><br><small style="color: #666;">방식: ${proj.matchType === 'pair' ? '2인 1조' : '다인원 조'} ${proj.hasException && proj.exceptionRules ? `| 제외조건: ${proj.exceptionRules}` : ''}</small>`;
-
-            const btnGroup = document.createElement("div");
-            btnGroup.className = "project-btn-group";
-
-            // 수정 버튼 기능
-            const editBtn = document.createElement("button");
-            editBtn.textContent = "수정";
-            editBtn.className = "project-action-btn";
-            editBtn.addEventListener("click", () => {
-                projTitleInput.value = proj.title;
-                document.querySelector(`input[name="matchType"][value="${proj.matchType}"]`).checked = true;
-                exceptionToggle.checked = proj.hasException;
-                if (proj.hasException) {
-                    conditionalBox.hidden = false;
-                    exceptionRules.disabled = false;
-                    exceptionRules.value = proj.exceptionRules;
-                } else {
-                    conditionalBox.hidden = true;
-                    exceptionRules.disabled = true;
-                    exceptionRules.value = "";
-                }
-                editingId = proj.id; // 수정 모드로 전환
-                submitBtn.textContent = "프로젝트 수정 완료하기";
-                validateFormState();
-                projTitleInput.focus();
-                projectForm.scrollIntoView({ behavior: "smooth" });
-            });
-
-            // 삭제 버튼 기능
-            const deleteBtn = document.createElement("button");
-            deleteBtn.textContent = "삭제";
-            deleteBtn.className = "project-action-btn project-delete-btn";
-            deleteBtn.addEventListener("click", () => {
-                let projects = JSON.parse(localStorage.getItem("matchProjects") || "[]");
-                projects = projects.filter(p => p.id !== proj.id);
-                localStorage.setItem("matchProjects", JSON.stringify(projects));
-                
-                // 만약 현재 수정 중이던 항목을 삭제했다면 수정 모드 해제
-                if (editingId === proj.id) {
-                    editingId = null;
-                    submitBtn.textContent = "프로젝트 등록 및 저장하기";
-                    projectForm.reset();
-                    conditionalBox.hidden = true;
-                    exceptionRules.disabled = true;
-                    validateFormState();
-                }
-                renderProjectList();
-            });
-
-            btnGroup.appendChild(editBtn);
-            btnGroup.appendChild(deleteBtn);
-
-            li.appendChild(infoDiv);
-            li.appendChild(btnGroup);
-            projectList.appendChild(li);
+        noFilteredProjectMsg.hidden = true;
+        visibleProjects.forEach((project, index) => {
+            projectList.appendChild(createProjectAccordion(project, index));
         });
     }
 
-    // 폼 제출(등록 또는 수정 완료) 이벤트 처리
-    projectForm.addEventListener("submit", (e) => {
-        e.preventDefault();
+    function setProjectFilter(filterValue) {
+        activeProjectFilter = filterValue;
+        filterButtons.forEach((button) => {
+            const isActive = button.dataset.filter === filterValue;
+            button.classList.toggle("is-active", isActive);
+            button.setAttribute("aria-pressed", String(isActive));
+        });
+        renderProjectList();
+    }
 
-        if (!validateFormState()) {
-            alert("입력 조건이 충족되지 않았습니다. 오류 내용을 확인해주세요.");
+    filterButtons.forEach((button) => {
+        button.addEventListener("click", () => setProjectFilter(button.dataset.filter));
+    });
+
+    projTitleInput.addEventListener("input", () => {
+        titleTouched = true;
+        validateFormState(true);
+    });
+
+    exceptionToggle.addEventListener("change", (event) => {
+        const isChecked = event.target.checked;
+        conditionalBox.hidden = !isChecked;
+        exceptionRules.disabled = !isChecked;
+        if (isChecked) {
+            exceptionRules.focus();
+        } else {
+            exceptionRules.value = "";
+        }
+    });
+
+    projectForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        titleTouched = true;
+        if (!validateFormState(true)) {
             projTitleInput.focus();
             return;
         }
 
         submitBtn.disabled = true;
         submitProgressMsg.hidden = false;
-        submitProgressMsg.textContent = editingId ? "⏳ 프로젝트를 수정하는 중입니다..." : "⏳ 프로젝트 설정을 안전하게 저장하는 중입니다...";
+        submitProgressMsg.textContent = editingId !== null
+            ? "진행 중: 프로젝트를 수정하고 있습니다."
+            : "진행 중: 프로젝트 설정을 저장하고 있습니다.";
 
-        setTimeout(() => {
+        window.setTimeout(() => {
             try {
-                let savedProjects = JSON.parse(localStorage.getItem("matchProjects") || "[]");
+                let savedProjects = readSavedProjects();
+                const projectData = {
+                    title: projTitleInput.value.trim(),
+                    matchType: document.querySelector('input[name="matchType"]:checked').value,
+                    hasException: exceptionToggle.checked,
+                    exceptionRules: exceptionRules.disabled ? "" : exceptionRules.value.trim()
+                };
 
                 if (editingId !== null) {
-                    // 기존 프로젝트 내용 수정
-                    savedProjects = savedProjects.map(p => {
-                        if (p.id === editingId) {
-                            return {
-                                ...p,
-                                title: projTitleInput.value.trim(),
-                                matchType: document.querySelector('input[name="matchType"]:checked').value,
-                                hasException: exceptionToggle.checked,
-                                exceptionRules: exceptionRules.disabled ? "" : exceptionRules.value.trim()
-                            };
-                        }
-                        return p;
-                    });
-                    submitProgressMsg.textContent = "🎉 프로젝트가 성공적으로 수정되었습니다!";
-                    editingId = null;
-                    submitBtn.textContent = "프로젝트 등록 및 저장하기";
+                    savedProjects = savedProjects.map((project) => (
+                        project.id === editingId ? { ...project, ...projectData } : project
+                    ));
+                    submitProgressMsg.textContent = "완료: 프로젝트가 성공적으로 수정되었습니다.";
+                    submitProgressMsg.classList.add("is-success");
                 } else {
-                    // 신규 프로젝트 등록
-                    const formDataObj = {
-                        id: Date.now(),
-                        title: projTitleInput.value.trim(),
-                        matchType: document.querySelector('input[name="matchType"]:checked').value,
-                        hasException: exceptionToggle.checked,
-                        exceptionRules: exceptionRules.disabled ? "" : exceptionRules.value.trim()
-                    };
-                    savedProjects.push(formDataObj);
-                    submitProgressMsg.textContent = "🎉 프로젝트 등록이 성공적으로 완료되었습니다!";
+                    savedProjects.push({ id: Date.now(), ...projectData });
+                    submitProgressMsg.textContent = "완료: 프로젝트 등록이 성공적으로 완료되었습니다.";
+                    submitProgressMsg.classList.add("is-success");
                 }
 
-                localStorage.setItem("matchProjects", JSON.stringify(savedProjects));
-                submitProgressMsg.style.color = "#245c3a";
-
+                writeSavedProjects(savedProjects);
+                editingId = null;
+                submitBtn.textContent = "프로젝트 등록 및 저장하기";
                 projectForm.reset();
+                titleTouched = false;
                 conditionalBox.hidden = true;
                 exceptionRules.disabled = true;
+                exceptionRules.value = "";
                 validateFormState();
                 renderProjectList();
-
-            } catch (err) {
-                submitProgressMsg.textContent = "⚠️ 저장 중 오류가 발생했습니다. 다시 시도해주세요.";
-                submitProgressMsg.style.color = "#9d243d";
+            } catch (error) {
+                console.error("프로젝트 저장 중 오류가 발생했습니다.", error);
+                submitProgressMsg.textContent = "오류: 저장 중 문제가 발생했습니다. 브라우저 저장 공간을 확인한 뒤 다시 시도해 주세요.";
+                submitProgressMsg.classList.remove("is-success");
+                submitProgressMsg.classList.add("is-error");
             } finally {
                 submitBtn.disabled = false;
             }
         }, 1200);
     });
 
-    // 페이지 로드 시 기존에 저장된 목록 화면에 출력
-    renderProjectList();
+    validateFormState(false);
+    setProjectFilter("all");
 });
