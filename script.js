@@ -1,7 +1,45 @@
 const serviceName = "Random Match";
 const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const DRAFT_STORAGE_PREFIX = "randomMatch:draft:v1:";
 let isSubscribed = false;
 let submitCount = 0;
+
+// 임시 작성본은 sessionStorage에 보관하여 같은 탭의 새로고침에서만 복구합니다.
+function readSessionDraft(name) {
+    try {
+        const rawValue = sessionStorage.getItem(`${DRAFT_STORAGE_PREFIX}${name}`);
+        return rawValue ? JSON.parse(rawValue) : null;
+    } catch (error) {
+        console.warn(`임시 작성본(${name})을 읽지 못했습니다.`, error);
+        return null;
+    }
+}
+
+function writeSessionDraft(name, value) {
+    try {
+        sessionStorage.setItem(`${DRAFT_STORAGE_PREFIX}${name}`, JSON.stringify(value));
+        return true;
+    } catch (error) {
+        console.warn(`임시 작성본(${name})을 저장하지 못했습니다.`, error);
+        return false;
+    }
+}
+
+function clearSessionDraft(name) {
+    try {
+        sessionStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${name}`);
+        return true;
+    } catch (error) {
+        console.warn(`임시 작성본(${name})을 삭제하지 못했습니다.`, error);
+        return false;
+    }
+}
+
+function announceDraftStatus(element, message, isError = false) {
+    if (!element) return;
+    element.textContent = message;
+    element.classList.toggle("is-error", isError);
+}
 
 // 주요 메뉴: 현재 화면과 메뉴의 현재 위치(aria-current)를 동기화합니다.
 const menuToggle = document.querySelector("#menuToggle");
@@ -129,6 +167,20 @@ const subscribeForm = document.querySelector("#subscribe-form");
 const emailInput = document.querySelector("#email");
 const subscribeButton = document.querySelector("#subscribeButton");
 const subscribeMessage = document.querySelector("#subscribeMessage");
+const subscribeDraft = readSessionDraft("subscribe");
+if (subscribeDraft && typeof subscribeDraft.email === "string") {
+    emailInput.value = subscribeDraft.email;
+    subscribeMessage.textContent = "복구: 작성 중이던 이메일 입력값을 불러왔습니다. 신청 전 주소를 확인해 주세요.";
+}
+
+emailInput.addEventListener("input", () => {
+    if (!emailInput.value) {
+        clearSessionDraft("subscribe");
+        return;
+    }
+    const saved = writeSessionDraft("subscribe", { email: emailInput.value });
+    if (saved) subscribeMessage.textContent = "임시 저장됨: 입력한 이메일 주소를 같은 탭에서 복구할 수 있습니다.";
+});
 
 function handleSubscribe(event) {
     event.preventDefault();
@@ -154,6 +206,8 @@ function handleSubscribe(event) {
     }
 
     isSubscribed = true;
+    clearSessionDraft("subscribe");
+    emailInput.value = "";
     emailInput.setAttribute("aria-invalid", "false");
     subscribeMessage.classList.remove("is-error");
     submitCount += 1;
@@ -174,11 +228,35 @@ const nicknameCount = document.querySelector("#nicknameCount");
 const agreeCheck = document.querySelector("#agreeCheck");
 const agreeMessage = document.querySelector("#agreeMessage");
 const startButton = document.querySelector("#startButton");
+const settingsDraftStatus = document.querySelector("#settings-draft-status");
+
+function saveSettingsDraft() {
+  const saved = writeSessionDraft("settings", {
+    nickname: nicknameInput.value,
+    darkTheme: document.body.classList.contains("dark"),
+    agreed: agreeCheck.checked
+  });
+  if (!saved) announceDraftStatus(settingsDraftStatus, "오류: 설정 임시 저장에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.", true);
+  else announceDraftStatus(settingsDraftStatus, "임시 저장됨: 사용자 이름, 테마 및 동의 선택을 이 탭에서 복구할 수 있습니다.");
+}
+
+const savedSettingsDraft = readSessionDraft("settings");
+if (savedSettingsDraft) {
+  if (typeof savedSettingsDraft.nickname === "string") nicknameInput.value = savedSettingsDraft.nickname.slice(0, 10);
+  if (typeof savedSettingsDraft.darkTheme === "boolean") {
+    document.body.classList.toggle("dark", savedSettingsDraft.darkTheme);
+    themeButton.textContent = savedSettingsDraft.darkTheme ? "라이트 테마로 바꾸기" : "다크 테마로 바꾸기";
+    themeButton.setAttribute("aria-pressed", String(savedSettingsDraft.darkTheme));
+  }
+  if (typeof savedSettingsDraft.agreed === "boolean") agreeCheck.checked = savedSettingsDraft.agreed;
+  announceDraftStatus(settingsDraftStatus, "복구 완료: 사용자 이름, 화면 테마 및 동의 선택을 이전 상태로 불러왔습니다.");
+}
 
 function handleThemeClick() {
   const isDark = document.body.classList.toggle("dark");
   themeButton.textContent = isDark ? "라이트 테마로 바꾸기" : "다크 테마로 바꾸기";
   themeButton.setAttribute("aria-pressed", String(isDark));
+  saveSettingsDraft();
 }
 
 themeButton.addEventListener("click", handleThemeClick);
@@ -189,7 +267,10 @@ function handleNicknameInput() {
   nicknameCount.textContent = `현재 ${currentLength}자 입력 / 최대 ${maxLength}자`;
 }
 
-nicknameInput.addEventListener("input", handleNicknameInput);
+nicknameInput.addEventListener("input", () => {
+  handleNicknameInput();
+  saveSettingsDraft();
+});
 
 function handleAgreeChange() {
   const agreed = agreeCheck.checked;
@@ -206,7 +287,14 @@ function handleAgreeChange() {
   }
 }
 
-agreeCheck.addEventListener("change", handleAgreeChange);
+agreeCheck.addEventListener("change", () => {
+  handleAgreeChange();
+  saveSettingsDraft();
+});
+
+// 초기 복구 여부와 관계없이 입력 길이 및 시작 버튼 상태를 동기화합니다.
+handleNicknameInput();
+handleAgreeChange();
 
 const tabs = document.querySelectorAll(".tab");
 const panels = document.querySelectorAll(".panel");
@@ -285,8 +373,26 @@ const formData = {
   qna: false, 
   qnaCount: "2명 추가"
 };
+const trainingDraftStatus = document.querySelector("#training-draft-status");
+let currentTrainingStep = 0;
+let isRestoringTrainingDraft = false;
+
+function saveTrainingDraft() {
+  const saved = writeSessionDraft("training", {
+    visible: !trainingFlow.hidden,
+    step: currentTrainingStep,
+    title: titleInput.value,
+    durationIndex: Number(durationRange.value),
+    allowRemainder: qnaOption.checked,
+    qnaCountValue: document.querySelector('input[name="qna-count"]:checked')?.value || "2"
+  });
+  if (!saved) announceDraftStatus(trainingDraftStatus, "오류: 단계별 설정 임시 저장에 실패했습니다.", true);
+  else announceDraftStatus(trainingDraftStatus, "임시 저장됨: 입력한 모임 정보와 현재 설정 단계를 이 탭에서 복구할 수 있습니다.");
+}
 
 function showStep(index, moveFocus = true) {
+  currentTrainingStep = Math.max(0, Math.min(flowSteps.length - 1, index));
+  index = currentTrainingStep;
   flowSteps.forEach((step, i) => { step.hidden = i !== index; });
   progressItems.forEach((item, i) => {
     const isCurrent = i === index;
@@ -299,6 +405,41 @@ function showStep(index, moveFocus = true) {
     const stepHeading = flowSteps[index]?.querySelector("h3");
     stepHeading?.focus();
   }
+  if (!isRestoringTrainingDraft) saveTrainingDraft();
+}
+
+// 새로고침 시 다단계 폼의 입력값과 마지막 진행 단계를 먼저 복구합니다.
+const savedTrainingDraft = readSessionDraft("training");
+if (savedTrainingDraft) {
+  isRestoringTrainingDraft = true;
+  titleInput.value = typeof savedTrainingDraft.title === "string" ? savedTrainingDraft.title : "";
+  const restoredDurationIndex = Number.isInteger(savedTrainingDraft.durationIndex)
+    ? Math.max(0, Math.min(durationValues.length - 1, savedTrainingDraft.durationIndex))
+    : 1;
+  durationRange.value = String(restoredDurationIndex);
+  durationValue.value = durationValues[restoredDurationIndex];
+  durationRange.setAttribute("aria-valuetext", `${durationValues[restoredDurationIndex]}씩 한 조로 편성`);
+  qnaOption.checked = Boolean(savedTrainingDraft.allowRemainder);
+  qnaOptions.hidden = !qnaOption.checked;
+  const restoredCount = ["1", "2", "3"].includes(String(savedTrainingDraft.qnaCountValue))
+    ? String(savedTrainingDraft.qnaCountValue)
+    : "2";
+  const restoredCountRadio = document.querySelector(`input[name="qna-count"][value="${restoredCount}"]`);
+  if (restoredCountRadio) restoredCountRadio.checked = true;
+  formData.title = titleInput.value.trim();
+  formData.duration = durationValues[restoredDurationIndex];
+  formData.qna = qnaOption.checked;
+  formData.qnaCount = `${restoredCount}명 추가`;
+  summaryTitle.textContent = formData.title;
+  summaryDuration.textContent = formData.duration;
+  summaryQna.textContent = formData.qna ? formData.qnaCount : "미적용";
+  trainingFlow.hidden = savedTrainingDraft.visible !== true;
+  const restoredStep = Number.isInteger(savedTrainingDraft.step)
+    ? Math.max(0, Math.min(flowSteps.length - 1, savedTrainingDraft.step))
+    : 0;
+  showStep(restoredStep, false);
+  announceDraftStatus(trainingDraftStatus, "복구 완료: 모임 정보, 조별 인원, 잔여 인원 옵션 및 마지막 진행 단계를 불러왔습니다.");
+  isRestoringTrainingDraft = false;
 }
 
 const recordingDialog = document.querySelector("#recording-dialog");
@@ -309,6 +450,8 @@ function revokeRecordingAgreement() {
   agreeCheck.checked = false;
   trainingFlow.hidden = true;
   handleAgreeChange();
+  saveSettingsDraft();
+  saveTrainingDraft();
   agreeCheck.focus();
 }
 
@@ -349,8 +492,13 @@ function validateTitle() {
     return true;
 }
 
+titleInput.addEventListener("input", saveTrainingDraft);
+
 titleNext.addEventListener("click", () => {
-    if (!validateTitle()) return;
+    if (!validateTitle()) {
+        saveTrainingDraft();
+        return;
+    }
     showStep(1);
 });
 
@@ -358,10 +506,16 @@ durationRange.setAttribute("aria-valuetext", `${durationValues[durationRange.val
 durationRange.addEventListener("input", () => {
     durationValue.value = durationValues[durationRange.value];
     durationRange.setAttribute("aria-valuetext", `${durationValues[durationRange.value]}씩 한 조로 편성`);
+    saveTrainingDraft();
 });
 
 qnaOption.addEventListener("change", () => {
     qnaOptions.hidden = !qnaOption.checked;
+    saveTrainingDraft();
+});
+
+document.querySelectorAll('input[name="qna-count"]').forEach((radio) => {
+    radio.addEventListener("change", saveTrainingDraft);
 });
 
 optionPrev.addEventListener("click", () => showStep(0));
@@ -397,6 +551,8 @@ restartButton.addEventListener("click", () => {
     summaryDuration.textContent = "";
     summaryQna.textContent = "";
     showStep(0);
+    clearSessionDraft("training");
+    announceDraftStatus(trainingDraftStatus, "초기화 완료: 이전 임시 설정을 삭제했습니다. 새 설정을 입력하면 다시 임시 저장됩니다.");
 });
 
 // 무작위 짝 배정 및 히스토리 관리 로직
@@ -410,7 +566,51 @@ const emptyHistoryMsg = document.querySelector("#empty-history-msg");
 const historyList = document.querySelector("#history-list");
 
 let currentPairs = [];
-let savedMatchHistory = [];
+function readSavedMatchHistory() {
+    try {
+        const parsed = JSON.parse(localStorage.getItem("matchHistory") || "[]");
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (error) {
+        console.warn("저장된 배정 결과를 읽지 못했습니다.", error);
+        return [];
+    }
+}
+let savedMatchHistory = readSavedMatchHistory();
+const matchDraftStatus = document.querySelector("#match-draft-status");
+
+function persistSavedMatchHistory() {
+    try {
+        localStorage.setItem("matchHistory", JSON.stringify(savedMatchHistory));
+        return true;
+    } catch (error) {
+        console.error("배정 결과를 영구 저장하지 못했습니다.", error);
+        return false;
+    }
+}
+
+function renderCurrentPairs() {
+    matchResultList.replaceChildren();
+    currentPairs.forEach((pair, index) => {
+        const li = document.createElement("li");
+        li.textContent = `조 ${index + 1}: ${pair}`;
+        matchResultList.appendChild(li);
+    });
+    matchResultContainer.hidden = currentPairs.length === 0;
+}
+
+function saveMatchingDraft() {
+    if (!participantInput.value.trim() && currentPairs.length === 0) {
+        clearSessionDraft("matching");
+        return;
+    }
+    const saved = writeSessionDraft("matching", {
+        participantInput: participantInput.value,
+        currentPairs: currentPairs,
+        resultVisible: !matchResultContainer.hidden
+    });
+    if (!saved) announceDraftStatus(matchDraftStatus, "오류: 참여자 명단 임시 저장에 실패했습니다.", true);
+    else announceDraftStatus(matchDraftStatus, "임시 저장됨: 저장 전 명단과 배정 결과를 이 탭에서 복구할 수 있습니다.");
+}
 
 function shuffleArray(array) {
     let currentIndex = array.length, randomIndex;
@@ -422,6 +622,23 @@ function shuffleArray(array) {
     return array;
 }
 
+const savedMatchingDraft = readSessionDraft("matching");
+if (savedMatchingDraft) {
+    participantInput.value = typeof savedMatchingDraft.participantInput === "string" ? savedMatchingDraft.participantInput : "";
+    currentPairs = Array.isArray(savedMatchingDraft.currentPairs)
+        ? savedMatchingDraft.currentPairs.filter((pair) => typeof pair === "string")
+        : [];
+    if (savedMatchingDraft.resultVisible === true) renderCurrentPairs();
+    announceDraftStatus(matchDraftStatus, "복구 완료: 저장 전 참여자 명단과 생성된 짝 결과를 이전 상태로 불러왔습니다.");
+}
+
+participantInput.addEventListener("input", () => {
+    // 명단을 수정하면 이전 추첨 결과는 현재 명단과 달라질 수 있으므로 폐기합니다.
+    currentPairs = [];
+    matchResultContainer.hidden = true;
+    saveMatchingDraft();
+});
+
 runMatchingBtn.addEventListener("click", () => {
     const rawText = participantInput.value.trim();
     if (!rawText) {
@@ -432,6 +649,7 @@ runMatchingBtn.addEventListener("click", () => {
         participantInput.classList.add("has-error");
         participantInput.focus();
         matchResultContainer.hidden = true;
+        saveMatchingDraft();
         return;
     }
 
@@ -449,6 +667,7 @@ runMatchingBtn.addEventListener("click", () => {
         participantInput.classList.add("has-error");
         participantInput.focus();
         matchResultContainer.hidden = true;
+        saveMatchingDraft();
         return;
     }
 
@@ -463,14 +682,8 @@ runMatchingBtn.addEventListener("click", () => {
         }
     }
 
-    matchResultList.innerHTML = "";
-    currentPairs.forEach((pair, index) => {
-        const li = document.createElement("li");
-        li.textContent = `조 ${index + 1}: ${pair}`;
-        matchResultList.appendChild(li);
-    });
-
-    matchResultContainer.hidden = false;
+    renderCurrentPairs();
+    saveMatchingDraft();
     document.querySelector("#match-result-heading").focus();
 });
 
@@ -485,10 +698,23 @@ saveMatchBtn.addEventListener("click", () => {
     };
 
     savedMatchHistory.push(historyItem);
-    renderHistoryList();
+    const historySaved = persistSavedMatchHistory();
+    if (!historySaved) {
+        savedMatchHistory.pop();
+        renderHistoryList();
+        announceDraftStatus(matchDraftStatus, "오류: 결과를 영구 저장하지 못했습니다. 현재 명단과 결과는 임시 보관했으니 저장 공간을 확인한 뒤 다시 시도해 주세요.", true);
+        matchErrorMsg.textContent = "오류: 결과를 저장하지 못했습니다. 현재 배정 결과를 유지했습니다.";
+        matchErrorMsg.classList.add("is-error");
+        matchErrorMsg.classList.remove("is-success");
+        return;
+    }
 
+    renderHistoryList();
     matchResultContainer.hidden = true;
     participantInput.value = "";
+    currentPairs = [];
+    clearSessionDraft("matching");
+    announceDraftStatus(matchDraftStatus, "저장 완료: 임시 명단과 배정 결과를 지우고, 확정된 결과를 브라우저에 저장했습니다.");
     matchErrorMsg.textContent = "완료: 짝 배정 결과를 저장된 목록에 추가했습니다.";
     matchErrorMsg.classList.remove("is-error");
     matchErrorMsg.classList.add("is-success");
@@ -530,6 +756,7 @@ function renderHistoryList() {
         deleteBtn.className = "history-item-btn history-delete-btn";
         deleteBtn.addEventListener("click", () => {
             savedMatchHistory = savedMatchHistory.filter(h => h.id !== item.id);
+            persistSavedMatchHistory();
             renderHistoryList();
             document.querySelector("#saved-history-heading")?.focus();
         });
@@ -542,6 +769,9 @@ function renderHistoryList() {
         historyList.appendChild(li);
     });
 }
+
+// 완료된 배정 결과는 영구 저장 목록에서 다시 불러옵니다.
+renderHistoryList();
 
 // 프로젝트 등록, 필터링, 목록 출력, 수정 및 삭제 기능
 // 목록 필터는 프로젝트 유형과 제외 조건을 기준으로 동작합니다.
@@ -557,6 +787,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const exceptionRules = document.querySelector("#exception-rules");
 
     const submitBtn = document.querySelector("#submit-project-btn");
+    const resetProjectDraftButton = document.querySelector("#reset-project-draft");
     const submitProgressMsg = document.querySelector("#submit-progress-msg");
 
     const projectList = document.querySelector("#project-list");
@@ -581,6 +812,54 @@ document.addEventListener("DOMContentLoaded", () => {
 
     function writeSavedProjects(projects) {
         localStorage.setItem("matchProjects", JSON.stringify(projects));
+    }
+
+    const projectDraftStatus = document.querySelector("#project-draft-status");
+
+    function saveProjectDraft() {
+        const selectedMatchType = document.querySelector('input[name="matchType"]:checked')?.value || "pair";
+        const draft = {
+            title: projTitleInput.value,
+            matchType: selectedMatchType,
+            hasException: exceptionToggle.checked,
+            exceptionRules: exceptionRules.value,
+            editingId,
+            activeProjectFilter,
+            titleTouched
+        };
+        const hasContent = Boolean(
+            draft.title || draft.matchType !== "pair" || draft.hasException || draft.exceptionRules ||
+            draft.editingId !== null || draft.activeProjectFilter !== "all"
+        );
+        if (!hasContent) {
+            clearSessionDraft("project");
+            return;
+        }
+        const saved = writeSessionDraft("project", draft);
+        if (!saved) announceDraftStatus(projectDraftStatus, "오류: 프로젝트 작성 내용의 임시 저장에 실패했습니다.", true);
+        else announceDraftStatus(projectDraftStatus, "임시 저장됨: 프로젝트명, 편성 방식 및 제외 조건을 이 탭에서 복구할 수 있습니다.");
+    }
+
+    const savedProjectDraft = readSessionDraft("project");
+    if (savedProjectDraft) {
+        if (typeof savedProjectDraft.title === "string") projTitleInput.value = savedProjectDraft.title.slice(0, 30);
+        if (["pair", "group"].includes(savedProjectDraft.matchType)) {
+            const restoredRadio = document.querySelector(`input[name="matchType"][value="${savedProjectDraft.matchType}"]`);
+            if (restoredRadio) restoredRadio.checked = true;
+        }
+        exceptionToggle.checked = Boolean(savedProjectDraft.hasException);
+        exceptionRules.value = typeof savedProjectDraft.exceptionRules === "string" ? savedProjectDraft.exceptionRules : "";
+        conditionalBox.hidden = !exceptionToggle.checked;
+        exceptionRules.disabled = !exceptionToggle.checked;
+        const validFilters = ["all", "pair", "group", "exception"];
+        if (validFilters.includes(savedProjectDraft.activeProjectFilter)) activeProjectFilter = savedProjectDraft.activeProjectFilter;
+        titleTouched = Boolean(savedProjectDraft.titleTouched);
+        if (savedProjectDraft.editingId !== null && savedProjectDraft.editingId !== undefined) {
+            const stillExists = readSavedProjects().some((project) => String(project.id) === String(savedProjectDraft.editingId));
+            editingId = stillExists ? savedProjectDraft.editingId : null;
+        }
+        submitBtn.textContent = editingId !== null ? "프로젝트 수정 완료하기" : "프로젝트 등록 및 저장하기";
+        announceDraftStatus(projectDraftStatus, "복구 완료: 작성 중이던 프로젝트명, 편성 방식, 제외 조건 및 목록 필터를 불러왔습니다.");
     }
 
     function validateFormState(showEmptyError = titleTouched) {
@@ -752,6 +1031,7 @@ document.addEventListener("DOMContentLoaded", () => {
         submitProgressMsg.hidden = true;
         submitProgressMsg.classList.remove("is-success", "is-error");
         titleTouched = true;
+        saveProjectDraft();
         validateFormState(true);
         projTitleInput.focus();
         projectForm.scrollIntoView({ behavior: prefersReducedMotion ? "auto" : "smooth", block: "start" });
@@ -810,6 +1090,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 conditionalBox.hidden = true;
                 exceptionRules.disabled = true;
                 exceptionRules.value = "";
+                clearSessionDraft("project");
+                announceDraftStatus(projectDraftStatus, "편집 중인 프로젝트가 삭제되어 해당 임시 작성본도 삭제했습니다.");
                 validateFormState(false);
             }
 
@@ -881,7 +1163,7 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 
-    function setProjectFilter(filterValue) {
+    function setProjectFilter(filterValue, persistDraft = true) {
         activeProjectFilter = filterValue;
         filterButtons.forEach((button) => {
             const isActive = button.dataset.filter === filterValue;
@@ -889,16 +1171,41 @@ document.addEventListener("DOMContentLoaded", () => {
             button.setAttribute("aria-pressed", String(isActive));
         });
         renderProjectList();
+        if (persistDraft) saveProjectDraft();
     }
 
     filterButtons.forEach((button) => {
         button.addEventListener("click", () => setProjectFilter(button.dataset.filter));
     });
 
+    resetProjectDraftButton.addEventListener("click", () => {
+        projectForm.reset();
+        editingId = null;
+        titleTouched = false;
+        submitBtn.textContent = "프로젝트 등록 및 저장하기";
+        submitProgressMsg.hidden = true;
+        submitProgressMsg.classList.remove("is-success", "is-error");
+        conditionalBox.hidden = true;
+        exceptionRules.disabled = true;
+        exceptionRules.value = "";
+        validateFormState(false);
+        setProjectFilter("all");
+        clearSessionDraft("project");
+        announceDraftStatus(projectDraftStatus, "초기화 완료: 작성 중이던 프로젝트 임시 입력값과 편집 상태를 삭제했습니다.");
+        projTitleInput.focus();
+    });
+
     projTitleInput.addEventListener("input", () => {
         titleTouched = true;
         validateFormState(true);
+        saveProjectDraft();
     });
+
+    document.querySelectorAll('input[name="matchType"]').forEach((radio) => {
+        radio.addEventListener("change", saveProjectDraft);
+    });
+
+    exceptionRules.addEventListener("input", saveProjectDraft);
 
     exceptionToggle.addEventListener("change", (event) => {
         const isChecked = event.target.checked;
@@ -909,6 +1216,7 @@ document.addEventListener("DOMContentLoaded", () => {
         } else {
             exceptionRules.value = "";
         }
+        saveProjectDraft();
     });
 
     projectForm.addEventListener("submit", (event) => {
@@ -916,11 +1224,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
         titleTouched = true;
         if (!validateFormState(true)) {
+            saveProjectDraft();
             projTitleInput.focus();
             return;
         }
+        saveProjectDraft();
 
         submitBtn.disabled = true;
+        resetProjectDraftButton.disabled = true;
         submitProgressMsg.hidden = false;
         submitProgressMsg.textContent = editingId !== null
             ? "진행 중: 프로젝트를 수정하고 있습니다."
@@ -956,6 +1267,8 @@ document.addEventListener("DOMContentLoaded", () => {
                 conditionalBox.hidden = true;
                 exceptionRules.disabled = true;
                 exceptionRules.value = "";
+                clearSessionDraft("project");
+                announceDraftStatus(projectDraftStatus, "저장 완료: 프로젝트가 등록되어 작성 중이던 임시 입력값을 삭제했습니다.");
                 validateFormState();
                 renderProjectList();
             } catch (error) {
@@ -965,10 +1278,11 @@ document.addEventListener("DOMContentLoaded", () => {
                 submitProgressMsg.classList.add("is-error");
             } finally {
                 submitBtn.disabled = false;
+                resetProjectDraftButton.disabled = false;
             }
         }, 1200);
     });
 
     validateFormState(false);
-    setProjectFilter("all");
+    setProjectFilter(activeProjectFilter, false);
 });

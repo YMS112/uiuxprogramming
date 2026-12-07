@@ -1762,3 +1762,63 @@ body.dark .ui-dialog .button-secondary {
         outline: 3px solid Highlight;
     }
 }
+
+
+/* 같은 탭에서 복구되는 작성 상태를 사용자에게 알립니다. */
+.draft-status {
+    margin: 12px 0 18px;
+    padding: 10px 14px;
+    color: #1f2937;
+    background: #eef2ff;
+    border: 1px solid #6366f1;
+    border-left-width: 4px;
+    border-radius: 8px;
+    font-size: 0.9em;
+}
+
+.draft-status.is-error {
+    color: #881337;
+    background: #fff1f2;
+    border-color: #9f1239;
+}
+
+body.dark .draft-status {
+    color: #f9fafb;
+    background: #1f2937;
+    border-color: #a5b4fc;
+}
+
+body.dark .draft-status.is-error {
+    color: #ffe4e6;
+    background: #4c0519;
+    border-color: #fda4af;
+}
+
+
+.form-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+#reset-project-draft {
+    color: #1f2937;
+    background: #e5e7eb;
+    border: 1px solid #6b7280;
+}
+
+#reset-project-draft:hover {
+    color: #111827;
+    background: #d1d5db;
+}
+
+body.dark #reset-project-draft {
+    color: #f9fafb;
+    background: #374151;
+    border-color: #d1d5db;
+}
+
+body.dark #reset-project-draft:hover {
+    background: #4b5563;
+}
